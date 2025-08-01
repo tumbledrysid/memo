@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tumble Dry Memo App (Local)</title>
+    <!-- Tailwind CSS via CDN for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 min-h-screen text-gray-800 dark:text-gray-200 p-4">
+
+    <!-- JavaScript for app logic -->
+    <script>
+        let memos = [];
+
+        // Modal functions
+        function showModal(message) {
+            const modal = document.getElementById('modal');
+            const modalMessage = document.getElementById('modal-message');
+            modalMessage.textContent = message;
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modal');
+            modal.classList.add('hidden');
+        }
+
+        // Initialize on window load
+        window.onload = () => {
+            // Add event listeners
+            document.getElementById('memo-form').addEventListener('submit', handleFormSubmit);
+            document.getElementById('add-garment-btn').addEventListener('click', addGarment);
+            document.getElementById('clear-form-btn').addEventListener('click', () => {
+                document.getElementById('memo-form').reset();
+                document.getElementById('garments-container').innerHTML = '';
+                addGarment();
+            });
+            document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+            addGarment(); // Add the first garment field
+            renderMemos(); // Initial render of the memo list
+        };
+
+        // Handle form submission
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            // Get form data
+            const customerName = document.getElementById('customerName').value;
+            const mobile = document.getElementById('mobile').value;
+            const address = document.getElementById('address').value;
+            const weight = document.getElementById('weight').value;
+
+            // Get selected services
+            const services = {
+                dryCleaning: document.getElementById('dryCleaning').checked,
+                washFold: document.getElementById('washFold').checked,
+                washIron: document.getElementById('washIron').checked,
+                shoeCleaning: document.getElementById('shoeCleaning').checked,
+            };
+
+            // Get garment data
+            const garmentInputs = document.querySelectorAll('#garments-container .garment-item');
+            const garments = [];
+            garmentInputs.forEach(item => {
+                const type = item.querySelector('.garment-type').value;
+                const quantity = item.querySelector('.garment-quantity').value;
+                if (type && quantity) {
+                    garments.push({ type, quantity: parseInt(quantity) });
+                }
+            });
+            
+            const memoData = {
+                id: Date.now(), // Use a timestamp as a unique ID
+                customerName,
+                mobile,
+                address,
+                weight: parseFloat(weight),
+                services,
+                garments,
+                timestamp: new Date().toLocaleString(),
+            };
+
+            // Add new memo to the local array
+            memos.unshift(memoData); // Add to the beginning of the array
+
+            showModal("Memo saved successfully!");
+            document.getElementById('memo-form').reset();
+            document.getElementById('garments-container').innerHTML = '';
+            addGarment();
+            renderMemos();
+        }
+        
+        // Render memos to the DOM from the local array
+        function renderMemos() {
+            const memoList = document.getElementById('memos-list');
+            memoList.innerHTML = '';
+            if (memos.length === 0) {
+                memoList.innerHTML = '<p class="text-center text-gray-500 dark:text-gray-400">No memos found. Create one to get started!</p>';
+                return;
+            }
+
+            memos.forEach(memo => {
+                const servicesHtml = Object.entries(memo.services)
+                    .filter(([key, value]) => value)
+                    .map(([key]) => `<li class="capitalize">${key.replace(/([A-Z])/g, ' $1').trim()}</li>`)
+                    .join('');
+
+                const garmentsHtml = memo.garments.map(garment => `<li>${garment.type} (${garment.quantity})</li>`).join('');
+                
+                const memoElement = document.createElement('div');
+                memoElement.className = 'p-4 bg-gray-50 dark:bg-gray-700 rounded-lg shadow-sm border border-gray-200 dark:border-gray-600 relative';
+                memoElement.innerHTML = `
+                    <div class="absolute top-2 right-2 flex space-x-2">
+                        <button class="delete-btn text-red-500 hover:text-red-700 rounded-full p-1 transition-colors duration-200" title="Delete Memo" data-id="${memo.id}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash">
+                                <path d="M3 6h18" />
+                                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            </svg>
+                        </button>
+                    </div>
+                    <h3 class="font-bold text-lg text-blue-600 dark:text-blue-400">${memo.customerName}</h3>
+                    <p class="text-sm">Mobile: <span class="font-medium">${memo.mobile}</span></p>
+                    <p class="text-sm">Address: <span class="font-medium">${memo.address}</span></p>
+                    <div class="mt-2 text-sm">
+                        <p class="font-medium">Services:</p>
+                        <ul class="list-disc list-inside ml-2">${servicesHtml}</ul>
+                    </div>
+                    <p class="mt-2 text-sm">Weight: <span class="font-medium">${memo.weight} kg</span></p>
+                    <div class="mt-2 text-sm">
+                        <p class="font-medium">Garments:</p>
+                        <ul class="list-disc list-inside ml-2">${garmentsHtml}</ul>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Created: ${memo.timestamp}</p>
+                `;
+                memoList.appendChild(memoElement);
+            });
+
+            // Add event listeners for delete buttons
+            document.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.getAttribute('data-id'));
+                    deleteMemo(id);
+                });
+            });
+        }
+        
+        // Delete a memo from the local array
+        function deleteMemo(id) {
+            memos = memos.filter(memo => memo.id !== id);
+            showModal("Memo deleted successfully.");
+            renderMemos();
+        }
+
+        // Garment field management
+        function addGarment() {
+            const container = document.getElementById('garments-container');
+            const item = document.createElement('div');
+            item.className = 'garment-item flex items-center gap-2 mb-2';
+            item.innerHTML = `
+                <input type="text" placeholder="Garment Type (e.g., T-shirt)" class="garment-type flex-1 px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required>
+                <input type="number" placeholder="Qty" class="garment-quantity w-20 px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required>
+                <button type="button" class="remove-garment-btn p-2 text-red-500 hover:text-red-700 rounded-full transition-colors duration-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                </button>
+            `;
+            container.appendChild(item);
+            
+            // Add listener to the new remove button
+            item.querySelector('.remove-garment-btn').addEventListener('click', (e) => {
+                if (document.querySelectorAll('.garment-item').length > 1) {
+                    item.remove();
+                }
+            });
+        }
+    </script>
+
+    <h1 class="text-4xl font-bold text-center mb-8 text-blue-600 dark:text-blue-400">Tumble Dry Memo App</h1>
+    <p class="text-center text-sm text-gray-500 dark:text-gray-400 mb-4">Note: Memos will not be saved after the page is refreshed.</p>
+
+    <div class="flex flex-col lg:flex-row gap-8">
+        <!-- Memo Creation Form -->
+        <div class="flex-1 bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
+            <h2 class="text-2xl font-semibold mb-4 text-center">Create New Memo</h2>
+            <form id="memo-form" class="space-y-4">
+                <!-- Customer Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="customerName" class="block text-sm font-medium mb-1">Customer Name</label>
+                        <input type="text" id="customerName" name="customerName" placeholder="John Doe" class="w-full px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="mobile" class="block text-sm font-medium mb-1">Mobile Number</label>
+                        <input type="tel" id="mobile" name="mobile" placeholder="+1 (123) 456-7890" class="w-full px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required>
+                    </div>
+                </div>
+                <div>
+                    <label for="address" class="block text-sm font-medium mb-1">Address</label>
+                    <textarea id="address" name="address" placeholder="123 Main St, Anytown" rows="2" class="w-full px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required></textarea>
+                </div>
+
+                <!-- Services Section -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">Services</label>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <label class="flex items-center cursor-pointer p-2 rounded-md transition-colors duration-200 hover:bg-gray-200 dark:hover:bg-gray-700">
+                            <input type="checkbox" id="dryCleaning" name="dryCleaning" class="form-checkbox h-4 w-4 text-blue-600 rounded">
+                            <span class="ml-2">Dry Cleaning</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer p-2 rounded-md transition-colors duration-200 hover:bg-gray-200 dark:hover:bg-gray-700">
+                            <input type="checkbox" id="washFold" name="washFold" class="form-checkbox h-4 w-4 text-blue-600 rounded">
+                            <span class="ml-2">Wash & Fold</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer p-2 rounded-md transition-colors duration-200 hover:bg-gray-200 dark:hover:bg-gray-700">
+                            <input type="checkbox" id="washIron" name="washIron" class="form-checkbox h-4 w-4 text-blue-600 rounded">
+                            <span class="ml-2">Wash & Iron</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer p-2 rounded-md transition-colors duration-200 hover:bg-gray-200 dark:hover:bg-gray-700">
+                            <input type="checkbox" id="shoeCleaning" name="shoeCleaning" class="form-checkbox h-4 w-4 text-blue-600 rounded">
+                            <span class="ml-2">Shoe Cleaning</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Weight and Garments -->
+                <div>
+                    <label for="weight" class="block text-sm font-medium mb-1">Weight of Clothes (kg)</label>
+                    <input type="number" id="weight" name="weight" placeholder="e.g., 5.5" step="0.1" class="w-full px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200 focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Garments & Quantity</label>
+                    <div id="garments-container">
+                        <!-- Garment fields will be added here by JS -->
+                    </div>
+                    <button type="button" id="add-garment-btn" class="flex items-center justify-center w-full mt-2 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors duration-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus w-5 h-5 mr-2">
+                            <path d="M5 12h14" />
+                            <path d="M12 5v14" />
+                        </svg> Add Garment
+                    </button>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="flex gap-4">
+                    <button type="submit" class="flex-1 px-4 py-3 bg-blue-500 text-white font-bold rounded-md shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors duration-200">
+                        Save Memo
+                    </button>
+                    <button type="button" id="clear-form-btn" class="flex-1 px-4 py-3 bg-gray-300 text-gray-800 font-bold rounded-md shadow-md hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition-colors duration-200">
+                        Clear Form
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Existing Memos List -->
+        <div class="flex-1 bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
+            <h2 class="text-2xl font-semibold mb-4 text-center">Existing Memos</h2>
+            <div id="memos-list" class="space-y-4">
+                <!-- Memos will be rendered here by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for messages -->
+    <div id="modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl text-center">
+            <p id="modal-message" class="text-gray-800 dark:text-gray-200 mb-4"></p>
+            <button id="close-modal-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                Close
+            </button>
+        </div>
+    </div>
+
+</body>
+</html>
